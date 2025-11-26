@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Calculator — with History</title>
+    <style>
+        :root {
+            --bg: #0f1724;
+            --panel: #0b1220;
+            --accent: #22c55e;
+            /* neon green-ish */
+            --muted: #94a3b8;
+            --btn: #111827;
+            --glass: rgba(255, 255, 255, 0.03);
+            --radius: 14px;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+        }
+
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            background:
+                radial-gradient(600px 300px at 10% 10%, rgba(34, 197, 94, 0.06), transparent 12%),
+                radial-gradient(600px 300px at 90% 90%, rgba(99, 102, 241, 0.03), transparent 12%),
+                var(--bg);
+            color: #e6eef8;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .app-wrap {
+            width: min(980px, 96vw);
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 18px;
+        }
+
+        @media (max-width:900px) {
+            .app-wrap {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .calculator {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.02));
+            border-radius: var(--radius);
+            box-shadow: 0 10px 30px rgba(2, 6, 23, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.02);
+            padding: 18px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .title {
+            font-weight: 600;
+            letter-spacing: 0.2px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            color: #cfeef0;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, var(--accent), #60a5fa);
+            box-shadow: 0 6px 14px rgba(34, 197, 94, 0.12);
+            transform: rotate(15deg);
+        }
+
+        .subtitle {
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        /* Screen */
+        .screen {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.015), rgba(255, 255, 255, 0.01));
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 14px;
+            min-height: 86px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            box-shadow: 0 6px 18px rgba(2, 6, 23, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.02);
+        }
+
+        .expr {
+            font-size: 20px;
+            color: #e6eef8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding-right: 6px;
+        }
+
+        .result {
+            margin-top: 6px;
+            font-size: 13px;
+            color: var(--muted);
+            height: 18px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .result .ok {
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .result .err {
+            color: #fb7185;
+            font-weight: 600;
+        }
+
+        /* keypad */
+        .keys {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        button.key {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.01), rgba(255, 255, 255, 0.005));
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            padding: 14px;
+            font-size: 18px;
+            color: #e6eef8;
+            cursor: pointer;
+            box-shadow: 0 6px 14px rgba(2, 6, 23, 0.35);
+            transition: transform 120ms cubic-bezier(.2, .9, .2, 1), box-shadow 120ms, background 120ms;
+            user-select: none;
+        }
+
+        button.key:active,
+        button.key.pressed {
+            transform: translateY(3px) scale(0.995);
+            box-shadow: 0 3px 6px rgba(2, 6, 23, 0.45);
+        }
+
+        button.key:hover {
+            transform: translateY(-3px);
+        }
+
+        .key.op {
+            background: linear-gradient(180deg, rgba(34, 197, 94, 0.12), rgba(34, 197, 94, 0.06));
+            color: #041014;
+            font-weight: 700;
+            border: 1px solid rgba(34, 197, 94, 0.14);
+            box-shadow: 0 10px 30px rgba(34, 197, 94, 0.06);
+        }
+
+        .key.span2 {
+            grid-column: span 2;
+        }
+
+        .clear {
+            background: linear-gradient(180deg, rgba(236, 72, 153, 0.06), rgba(236, 72, 153, 0.03));
+            color: #ffdfe9;
+            border: 1px solid rgba(236, 72, 153, 0.06);
+        }
+
+        .kbd-hint {
+            margin-top: 12px;
+            font-size: 12px;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .kbd-hint small {
+            opacity: 0.9;
+        }
+
+        @media (max-width:420px) {
+            .expr {
+                font-size: 18px;
+            }
+
+            button.key {
+                font-size: 16px;
+                padding: 12px;
+            }
+        }
+
+        /* History panel */
+        .history {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.01));
+            border-radius: var(--radius);
+            padding: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            box-shadow: 0 8px 20px rgba(2, 6, 23, 0.5);
+            display: flex;
+            flex-direction: column;
+            min-height: 300px;
+        }
+
+        .history .h-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .history h3 {
+            margin: 0;
+            font-size: 15px;
+            color: #dff8ea;
+        }
+
+        .history .controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .btn-ghost {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            color: var(--muted);
+            padding: 6px 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .btn-ghost:hover {
+            color: #e6eef8;
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+
+        .history-list {
+            overflow: auto;
+            flex: 1;
+            padding-right: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .hist-item {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.01), rgba(255, 255, 255, 0.005));
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            justify-content: space-between;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+        }
+
+        .hist-left {
+            display: flex;
+            gap: 8px;
+            align-items: flex-start;
+            min-width: 0;
+        }
+
+        .hist-expr {
+            font-size: 14px;
+            color: #e6eef8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 150px;
+        }
+
+        .hist-result {
+            font-weight: 700;
+            color: var(--accent);
+            font-size: 14px;
+            min-width: 60px;
+            text-align: right;
+        }
+
+        .hist-meta {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 6px;
+        }
+
+        .hist-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .hist-actions button {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            color: var(--muted);
+            padding: 6px 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .hist-actions button:hover {
+            color: #e6eef8;
+            border-color: rgba(255, 255, 255, 0.06);
+        }
+
+        .no-history {
+            color: var(--muted);
+            text-align: center;
+            padding: 18px;
+        }
+
+        .small-note {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 8px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+    <main class="app-wrap" role="application" aria-label="Calculator with history">
+        <section class="calculator" aria-labelledby="calc-title">
+            <div class="head">
+                <div>
+                    <div class="title"><span class="dot" aria-hidden="true"></span> Calculator</div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-size:12px;color:var(--muted)">Records saved locally</div>
+                </div>
+            </div>
+
+            <div class="screen" aria-live="polite">
+                <div id="expr" class="expr" aria-label="Expression" tabindex="0">0</div>
+                <div id="result" class="result" aria-label="Result preview"><span style="opacity:.6">Preview:</span>
+                    <span id="resValue" class="ok">0</span>
+                </div>
+            </div>
+
+            <div class="keys" role="group" aria-label="Calculator buttons">
+                <!-- Row 1 -->
+                <button class="key clear" data-action="all-clear" title="All clear (Esc)">AC</button>
+                <button class="key" data-action="delete" title="Delete last (Backspace)">⌫</button>
+                <button class="key" data-value="(">(</button>
+                <button class="key" data-value=")" title="Parentheses">)</button>
+
+                <!-- Row 2 -->
+                <button class="key" data-value="7">7</button>
+                <button class="key" data-value="8">8</button>
+                <button class="key" data-value="9">9</button>
+                <button class="key op" data-value="/" title="Divide">÷</button>
+
+                <!-- Row 3 -->
+                <button class="key" data-value="4">4</button>
+                <button class="key" data-value="5">5</button>
+                <button class="key" data-value="6">6</button>
+                <button class="key op" data-value="*" title="Multiply">×</button>
+
+                <!-- Row 4 -->
+                <button class="key" data-value="1">1</button>
+                <button class="key" data-value="2">2</button>
+                <button class="key" data-value="3">3</button>
+                <button class="key op" data-value="-" title="Subtract">−</button>
+
+                <!-- Row 5 -->
+                <button class="key span2" data-value="0" style="grid-column: span 2;">0</button>
+                <button class="key" data-value=".">.</button>
+                <button class="key op" data-value="+" title="Add">+</button>
+
+                <!-- Row 6 -->
+                <button class="key span2" data-action="equals"
+                    style="grid-column: span 2; background: linear-gradient(180deg, rgba(96,165,250,0.12), rgba(96,165,250,0.06)); font-weight:700;">=</button>
+                <button class="key" data-action="toggle-sign" title="Toggle sign (±)">±</button>
+                <button class="key" data-action="percent" title="Percent">%</button>
+            </div>
+
+        </section>
+
+        <aside class="history" aria-labelledby="history-title">
+            <div class="h-header">
+                <h3 id="history-title">Calculation History</h3>
+                <div class="controls">
+                    <button id="copyAll" class="btn-ghost" title="Copy history as text">Copy all</button>
+                    <button id="clearHistory" class="btn-ghost" title="Clear history">Clear</button>
+                </div>
+            </div>
+
+            <div id="historyList" class="history-list" role="list">
+                <div class="no-history" id="noHistory">No history yet — results appear here after you press =</div>
+            </div>
+
+            <div class="small-note">History saved to your browser. Click an entry to load it; use copy/delete buttons on
+                each entry.</div>
+        </aside>
+    </main>
+
+    <script>
+        (function () {
+            const exprEl = document.getElementById('expr');
+            const resEl = document.getElementById('resValue');
+            const historyListEl = document.getElementById('historyList');
+            const noHistoryEl = document.getElementById('noHistory');
+            const copyAllBtn = document.getElementById('copyAll');
+            const clearHistoryBtn = document.getElementById('clearHistory');
+
+            const STORAGE_KEY = 'calc_history_v1';
+            let expression = '';
+            let history = [];
+
+            // load history from localStorage
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) history = JSON.parse(raw) || [];
+            } catch (e) { history = []; }
+
+            function saveHistory() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+                } catch (e) { console.warn('Failed to save history', e); }
+            }
+
+            function sanitizeForEval(input) {
+                const allowed = /^[0-9+\-*/().\s%]*$/;
+                return allowed.test(input);
+            }
+
+            function evaluateExpression(raw) {
+                if (!raw.trim()) return 0;
+                let s = raw.replace(/([0-9]+(?:\.[0-9]+)?)%/g, '($1/100)');
+                if (!sanitizeForEval(s)) throw new Error('Invalid characters in expression');
+                if (/([a-zA-Z])/.test(s)) throw new Error('Invalid characters');
+                const fn = new Function('return (' + s + ')');
+                const value = fn();
+                if (typeof value !== 'number' || !isFinite(value)) throw new Error('Invalid calculation');
+                const rounded = parseFloat(value.toPrecision(12));
+                return rounded;
+            }
+
+            function render() {
+                exprEl.textContent = expression || '0';
+                try {
+                    const v = evaluateExpression(expression.replace(/÷/g, '/').replace(/×/g, '*'));
+                    resEl.textContent = v;
+                    resEl.className = 'ok';
+                } catch (e) {
+                    resEl.textContent = '—';
+                    resEl.className = 'err';
+                }
+            }
+
+            function addToHistory(expr, result) {
+                const item = {
+                    id: Date.now() + '-' + Math.floor(Math.random() * 9999),
+                    expr,
+                    result,
+                    ts: new Date().toISOString()
+                };
+                history.unshift(item); // newest first
+                // limit history length to, say, 100 items
+                if (history.length > 100) history = history.slice(0, 100);
+                saveHistory();
+                renderHistory();
+            }
+
+            function renderHistory() {
+                historyListEl.innerHTML = '';
+                if (!history.length) {
+                    historyListEl.appendChild(noHistoryEl);
+                    return;
+                }
+
+                history.forEach(item => {
+                    const el = document.createElement('div');
+                    el.className = 'hist-item';
+                    el.setAttribute('role', 'listitem');
+
+                    const left = document.createElement('div');
+                    left.className = 'hist-left';
+
+                    const txt = document.createElement('div');
+                    txt.style.minWidth = '0';
+                    txt.innerHTML = '<div class="hist-expr" title="' + escapeHtml(item.expr) + '">' + escapeHtml(item.expr) + '</div><div class="hist-meta">' + formatTimestamp(item.ts) + '</div>';
+
+                    left.appendChild(txt);
+
+                    const right = document.createElement('div');
+                    right.style.display = 'flex';
+                    right.style.alignItems = 'center';
+                    right.style.gap = '10px';
+
+                    const res = document.createElement('div');
+                    res.className = 'hist-result';
+                    res.textContent = item.result;
+
+                    const actions = document.createElement('div');
+                    actions.className = 'hist-actions';
+
+                    const btnLoad = document.createElement('button');
+                    btnLoad.title = 'Load this expression';
+                    btnLoad.innerHTML = 'Load';
+                    btnLoad.addEventListener('click', () => {
+                        expression = item.expr;
+                        render();
+                        flashTemp('Loaded expression');
+                    });
+
+                    const btnCopy = document.createElement('button');
+                    btnCopy.title = 'Copy expression = result';
+                    btnCopy.innerHTML = 'Copy';
+                    btnCopy.addEventListener('click', async () => {
+                        try {
+                            await navigator.clipboard.writeText(item.expr + ' = ' + item.result);
+                            flashTemp('Copied');
+                        } catch (e) {
+                            flashTemp('Copy failed');
+                        }
+                    });
+
+                    const btnDel = document.createElement('button');
+                    btnDel.title = 'Delete this history item';
+                    btnDel.innerHTML = 'Del';
+                    btnDel.addEventListener('click', () => {
+                        history = history.filter(h => h.id !== item.id);
+                        saveHistory();
+                        renderHistory();
+                    });
+
+                    actions.appendChild(btnLoad);
+                    actions.appendChild(btnCopy);
+                    actions.appendChild(btnDel);
+
+                    right.appendChild(res);
+                    right.appendChild(actions);
+
+                    el.appendChild(left);
+                    el.appendChild(right);
+
+                    historyListEl.appendChild(el);
+                });
+            }
+
+            function formatTimestamp(iso) {
+                try {
+                    const d = new Date(iso);
+                    return d.toLocaleString();
+                } catch (e) { return iso; }
+            }
+
+            function escapeHtml(text) {
+                return String(text).replace(/[&<>"']/g, function (m) {
+                    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+                });
+            }
+
+            // Button interactions
+            document.querySelectorAll('button.key').forEach(btn => {
+                const v = btn.dataset.value;
+                const action = btn.dataset.action;
+                btn.addEventListener('click', () => {
+                    handleInput({ value: v, action });
+                    flashButton(btn);
+                });
+            });
+
+            function flashButton(btn) {
+                btn.classList.add('pressed');
+                setTimeout(() => btn.classList.remove('pressed'), 150);
+            }
+
+            function handleInput(evt) {
+                const { value, action } = evt;
+                if (action === 'all-clear') {
+                    expression = '';
+                    render();
+                    return;
+                }
+                if (action === 'delete') {
+                    expression = expression.slice(0, -1);
+                    render();
+                    return;
+                }
+                if (action === 'equals') {
+                    try {
+                        const val = evaluateExpression(expression.replace(/÷/g, '/').replace(/×/g, '*'));
+                        // push to history only on successful evaluation
+                        addToHistory(expression || '0', String(val));
+                        expression = String(val);
+                        render();
+                    } catch (err) {
+                        resEl.textContent = 'Error';
+                        resEl.className = 'err';
+                        flashTemp('Evaluation error');
+                    }
+                    return;
+                }
+                if (action === 'toggle-sign') {
+                    // Try to toggle sign of the last number token (best-effort)
+                    const idx = expression.search(/(\d+(\.\d+)?)(%?)(?!.*\d)/);
+                    if (idx === -1) {
+                        expression = '-' + expression;
+                    } else {
+                        const m = expression.slice(idx).match(/^(-?\d+(\.\d+)?%?)/);
+                        if (m) {
+                            const token = m[0];
+                            expression = expression.slice(0, idx) + '(' + 0 + '-' + token + ')';
+                        } else {
+                            expression = '-' + expression;
+                        }
+                    }
+                    render();
+                    return;
+                }
+                if (action === 'percent') {
+                    expression += '%';
+                    render();
+                    return;
+                }
+
+                if (typeof value !== 'undefined') {
+                    if (value === '/') expression += '/';
+                    else if (value === '*') expression += '*';
+                    else expression += value;
+                    render();
+                }
+            }
+
+            // keyboard support
+            window.addEventListener('keydown', (ev) => {
+                const key = ev.key;
+                if (key === 'Enter' || key === '=') {
+                    ev.preventDefault();
+                    handleInput({ action: 'equals' });
+                    const btn = document.querySelector('button[data-action="equals"]');
+                    if (btn) flashButton(btn);
+                    return;
+                }
+                if (key === 'Escape') { handleInput({ action: 'all-clear' }); return; }
+                if (key === 'Backspace') { handleInput({ action: 'delete' }); return; }
+                if (/^[0-9]$/.test(key)) { handleInput({ value: key }); flashKeyForChar(key); return; }
+                if (key === '.') { handleInput({ value: '.' }); flashKeyForChar('.'); return; }
+                if (key === '(' || key === ')') { handleInput({ value: key }); flashKeyForChar(key); return; }
+                if (key === '+' || key === '-') { handleInput({ value: key }); flashKeyForChar(key); return; }
+                if (key === '*' || key === '/') { handleInput({ value: key }); flashKeyForChar(key); return; }
+                if (key === '%') { handleInput({ action: 'percent' }); flashKeyForChar('%'); return; }
+            });
+
+            function flashKeyForChar(ch) {
+                const btn = Array.from(document.querySelectorAll('button.key')).find(b => {
+                    if (b.dataset.value && b.dataset.value === ch) return true;
+                    if (ch === '*' && b.textContent.trim() === '×') return true;
+                    if (ch === '/' && b.textContent.trim() === '÷') return true;
+                    return false;
+                });
+                if (btn) flashButton(btn);
+            }
+
+            // history controls
+            copyAllBtn.addEventListener('click', async () => {
+                if (!history.length) return flashTemp('No history to copy');
+                const text = history.map(h => `${h.expr} = ${h.result}`).join('\\n');
+                try {
+                    await navigator.clipboard.writeText(text);
+                    flashTemp('History copied');
+                } catch (e) {
+                    flashTemp('Copy failed');
+                }
+            });
+
+            clearHistoryBtn.addEventListener('click', () => {
+                if (!confirm('Clear entire calculation history?')) return;
+                history = [];
+                saveHistory();
+                renderHistory();
+                flashTemp('History cleared');
+            });
+
+            // small transient message shown in the result area (temporary)
+            let flashTimer = null;
+            function flashTemp(msg, duration = 900) {
+                const old = resEl.textContent;
+                const oldClass = resEl.className;
+                resEl.textContent = msg;
+                resEl.className = 'ok';
+                clearTimeout(flashTimer);
+                flashTimer = setTimeout(() => {
+                    resEl.textContent = old;
+                    resEl.className = oldClass;
+                }, duration);
+            }
+
+            // expose for debugging (optional)
+            window.__calculator = {
+                getExpression: () => expression,
+                setExpression: s => { expression = String(s); render(); },
+                evaluate: () => evaluateExpression(expression.replace(/÷/g, '/').replace(/×/g, '*')),
+                getHistory: () => history
+            };
+
+            // initial render
+            render();
+            renderHistory();
+        })();
+    </script>
+</body>
+
+</html>
